@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Life Souls</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+    margin: 0;
+    background: radial-gradient(#111, #000);
+    color: #e0d8b0;
+    font-family: "Times New Roman", serif;
+}
+header {
+    text-align: center;
+    padding: 14px;
+    border-bottom: 1px solid #3a3322;
+}
+h1 {
+    color: #c9a44c;
+    letter-spacing: 3px;
+    margin-bottom: 4px;
+}
+.subtitle {
+    font-size: 13px;
+    color: #aaa07a;
+    letter-spacing: 1px;
+}
+.container { padding: 15px; }
+.card {
+    background: linear-gradient(#141414, #0b0b0b);
+    border: 1px solid #3a3322;
+    padding: 14px;
+    margin-bottom: 16px;
+}
+.stat {
+    display: flex;
+    justify-content: space-between;
+    margin: 6px 0;
+}
+button {
+    width: 100%;
+    padding: 12px;
+    margin: 6px 0;
+    background: #2a2416;
+    color: #e0d8b0;
+    border: 1px solid #5a4a2a;
+    font-size: 16px;
+    transition: 0.15s;
+}
+button.selected {
+    background: #c9a44c;
+    color: #000;
+}
+.hidden { display: none; }
+.task {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 8px 0;
+}
+.progress-bar {
+    width: 100%;
+    height: 12px;
+    background: #2a2416;
+    border: 1px solid #5a4a2a;
+    margin: 10px 0;
+}
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #c9a44c, #e6c77a);
+}
+input, select {
+    width: 100%;
+    padding: 8px;
+    background: #1a1a1a;
+    color: #e0d8b0;
+    border: 1px solid #3a3322;
+}
+.avatar {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    border: 2px solid #c9a44c;
+    object-fit: cover;
+    margin: 10px auto;
+    display: block;
+}
+canvas { display: block; margin: 0 auto; }
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>LIFE SOULS</h1>
+<div class="subtitle">SoulsLike da vida real</div>
+<img id="avatarImg" class="avatar hidden">
+<div id="playerInfo"></div>
+</header>
+
+<div class="container">
+
+<div id="setup" class="card">
+<h3>Criar Personagem</h3>
+Nome:
+<input id="nome"><br><br>
+Classe:
+<select id="classe">
+<option>Guerreiro</option>
+<option>Atleta</option>
+<option>Nerd</option>
+<option>Mago</option>
+<option>Bruxo</option>
+</select><br><br>
+Avatar:
+<input type="file" accept="image/*" onchange="carregarAvatar(this)">
+<br><br>
+<button onclick="criar()">Iniciar Jornada</button>
+</div>
+
+<div id="game" class="hidden">
+
+<div class="card">
+<h3>Status</h3>
+<div class="stat">❤️ Vitalidade <span id="vitalidade">0</span></div>
+<div class="stat">📘 Conhecimento <span id="conhecimento">0</span></div>
+<div class="stat">🛡️ Fortitude <span id="fortitude">0</span></div>
+<div class="stat">💪 Força <span id="forca">0</span></div>
+<div class="stat">🗡️ Destreza <span id="destreza">0</span></div>
+<div class="stat">🏃 Resistência <span id="resistencia">0</span></div>
+<div class="stat">🧠 Inteligência <span id="inteligencia">0</span></div>
+<div class="stat">✨ Fé <span id="fe">0</span></div>
+<div class="stat">👤 Humanidade <span id="humanidade">0</span></div>
+</div>
+
+<div class="card">
+<h3>Gráfico de Habilidades</h3>
+<canvas id="radar" width="260" height="260"></canvas>
+</div>
+
+<div class="card">
+<h3>Missões</h3>
+<div id="missoes"></div>
+</div>
+
+<div id="janela" class="card hidden"></div>
+
+<button onclick="resetar()">🔥 RESET TOTAL</button>
+
+</div>
+</div>
+
+<script>
+const atributos=[
+"vitalidade","conhecimento","fortitude",
+"forca","destreza","resistencia",
+"inteligencia","fe","humanidade"
+];
+
+const missoesData={
+vitalidade:["Dormir bem","Beber água","Alongar","Respirar","Caminhar","Postura","Descansar"],
+conhecimento:["Ler","Estudar","Pesquisar","Anotar","Revisar","Ensinar","Aprender"],
+fortitude:["Algo difícil","Não desistir","Rotina","Autocontrole","Persistir","Planejar","Cumprir"],
+forca:["Treinar","Flexão","Agachamento","Peso","Isometria","Explosão","Força"],
+destreza:["Coordenação","Precisão","Reflexos","Escrever","Desenhar","Digitar","Praticar"],
+resistencia:["Cardio","Correr","Caminhar","Respiração","Alongar","Persistir","Constância"],
+inteligencia:["Lógica","Resolver","Criar","Programar","Pensar","Aprender","Analisar"],
+fe:["Meditar","Silêncio","Gratidão","Refletir","Propósito","Esperança","Orar"],
+humanidade:["Ajudar","Ouvir","Empatia","Gentileza","Conversar","Respeitar","Cuidar"]
+};
+
+let data=null, botaoSelecionado=null;
+
+function criar(){
+data={nome:nome.value||"Sem Nome",classe:classe.value,avatar:null};
+atributos.forEach(a=>data[a]=0);
+data.progresso={};
+Object.keys(missoesData).forEach(m=>data.progresso[m]=Array(7).fill(false));
+salvar(); iniciar();
+}
+
+function iniciar(){
+setup.classList.add("hidden");
+game.classList.remove("hidden");
+playerInfo.innerText=`${data.nome} — ${data.classe}`;
+if(data.avatar){avatarImg.src=data.avatar;avatarImg.classList.remove("hidden");}
+atualizar(); listarMissoes();
+}
+
+function atualizar(){
+atributos.forEach(a=>document.getElementById(a).innerText=data[a]);
+desenharRadar();
+}
+
+function listarMissoes(){
+missoes.innerHTML="";
+Object.keys(missoesData).forEach(m=>{
+let b=document.createElement("button");
+b.innerText=m.toUpperCase();
+b.onclick=()=>abrir(m,b);
+missoes.appendChild(b);
+});
+}
+
+function abrir(tipo,btn){
+if(botaoSelecionado) botaoSelecionado.classList.remove("selected");
+btn.classList.add("selected"); botaoSelecionado=btn;
+
+janela.classList.remove("hidden");
+let feitos=data.progresso[tipo].filter(x=>x).length;
+let percent=(feitos/7)*100;
+
+let html=`<h3>${tipo.toUpperCase()}</h3>
+<div class="progress-bar"><div class="progress-fill" style="width:${percent}%"></div></div>
+<p>${feitos}/7</p>`;
+
+missoesData[tipo].forEach((t,i)=>{
+html+=`
+<div class="task">
+<span>${t}</span>
+<input type="checkbox" ${data.progresso[tipo][i]?"checked":""}
+onchange="marcar('${tipo}',${i},this.checked)">
+</div>`;
+});
+
+html+=`<button onclick="fechar()">Voltar</button>`;
+janela.innerHTML=html;
+}
+
+function marcar(tipo,i,checked){
+data.progresso[tipo][i]=checked;
+let total=data.progresso[tipo].filter(x=>x).length;
+
+if(total===7){
+data[tipo]++;
+data.progresso[tipo]=Array(7).fill(false);
+alert("🔥 Missão concluída!");
+fechar(); atualizar();
+}else abrir(tipo,botaoSelecionado);
+
+salvar();
+}
+
+function fechar(){janela.classList.add("hidden");}
+function salvar(){localStorage.setItem("lifeSouls",JSON.stringify(data));}
+function resetar(){localStorage.removeItem("lifeSouls");location.reload();}
+
+function carregarAvatar(input){
+const f=input.files[0]; if(!f) return;
+const r=new FileReader();
+r.onload=()=>{avatarImg.src=r.result;avatarImg.classList.remove("hidden");data.avatar=r.result;salvar();};
+r.readAsDataURL(f);
+}
+
+function desenharRadar(){
+const c=document.getElementById("radar"),ctx=c.getContext("2d");
+ctx.clearRect(0,0,260,260);
+const cx=130,cy=130,r=90;
+ctx.strokeStyle="#5a4a2a"; ctx.beginPath();
+atributos.forEach((_,i)=>{
+let a=(Math.PI*2/atributos.length)*i-Math.PI/2;
+ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+});
+ctx.closePath();ctx.stroke();
+ctx.fillStyle="rgba(201,164,76,0.45)";
+ctx.beginPath();
+atributos.forEach((a,i)=>{
+let ang=(Math.PI*2/atributos.length)*i-Math.PI/2;
+let vr=(data[a]/10)*r;
+ctx.lineTo(cx+Math.cos(ang)*vr,cy+Math.sin(ang)*vr);
+});
+ctx.closePath();ctx.fill();
+}
+
+let salvo=localStorage.getItem("lifeSouls");
+if(salvo){data=JSON.parse(salvo);iniciar();}
+</script>
+
+</body>
+</html>
